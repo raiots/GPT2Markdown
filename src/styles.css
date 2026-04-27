@@ -87,6 +87,33 @@ h1 {
   line-height: 1.65;
 }
 
+.repo-link {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 10px;
+  border-radius: 999px;
+  color: var(--ink);
+  background: transparent;
+  font-weight: 800;
+  font-size: 0.92rem;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    transform 160ms ease,
+    background 160ms ease,
+    color 160ms ease;
+}
+
+.repo-link-icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  fill: currentColor;
+}
+
 .ghost-button,
 .primary-button {
   min-height: 42px;
@@ -212,12 +239,13 @@ code {
 }
 
 .ghost-button:hover,
-.primary-button:hover {
+.primary-button:hover,
+.repo-link:hover {
   transform: translateY(-1px);
 }
 
-.ghost-button:hover {
-  border-color: #a8c8be;
+.ghost-button:hover,
+.repo-link:hover {
   background: #f8fbfa;
 }
 
@@ -226,6 +254,7 @@ code {
 }
 
 button:focus-visible,
+main a:focus-visible,
 textarea:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
@@ -253,6 +282,24 @@ textarea::placeholder {
   background: #fbfcfb;
 }
 
+.site-footer {
+  padding: 22px 0 2px;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.site-footer a {
+  color: var(--accent-strong);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.site-footer a:hover {
+  text-decoration: underline;
+}
+
 @media (max-width: 920px) {
   .topbar,
   .guide-panel,
@@ -262,6 +309,10 @@ textarea::placeholder {
 
   .topbar {
     display: grid;
+  }
+
+  .repo-link {
+    justify-self: start;
   }
 
   .guide-example {
