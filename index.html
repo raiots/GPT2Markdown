@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Convert GPT-style LaTeX formula delimiters into Markdown dollar-sign math syntax."
+    />
+    <title>GPT2Markdown</title>
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div class="brand-block">
+          <p class="eyebrow" data-i18n="eyebrow">GPT 公式转换器</p>
+          <h1 data-i18n="title">GPT2Markdown</h1>
+          <p class="subtitle" data-i18n="subtitle">
+            将 GPT 输出里的 LaTeX 分隔符转换为 Markdown 可识别的 $ / $$ 公式语法。
+          </p>
+        </div>
+      </header>
+
+      <section class="guide-panel" aria-labelledby="guide-title">
+        <div>
+          <h2 id="guide-title" data-i18n="guideTitle">使用说明</h2>
+          <p data-i18n="guideText">
+            粘贴 GPT 内容后会自动转换。支持 \[...\]、\(...\)，以及单独成行的 [ ... ] 公式块；代码块中的内容会保持原样。
+          </p>
+        </div>
+        <div class="guide-example" aria-label="Conversion example">
+          <code>\[D_k^{max}=\max_j |q_k\phi_k(j)|\]</code>
+          <span aria-hidden="true">-></span>
+          <code>$$ D_k^{max}=\max_j |q_k\phi_k(j)| $$</code>
+        </div>
+      </section>
+
+      <section class="workspace" aria-label="Formula converter workspace">
+        <article class="editor-panel">
+          <div class="panel-header">
+            <div>
+              <h2 data-i18n="inputTitle">GPT 原文</h2>
+              <p data-i18n="inputHint">把 ChatGPT / GPT 输出的内容粘贴到这里。</p>
+            </div>
+            <button class="ghost-button" type="button" id="sampleButton" data-i18n="sampleButton">
+              示例
+            </button>
+          </div>
+          <textarea
+            id="inputText"
+            spellcheck="false"
+            autocomplete="off"
+            data-i18n-placeholder="inputPlaceholder"
+            placeholder="例如：&#10;\[&#10;D_k^{max}=\max_j |q_k\phi_k(j)|&#10;\]&#10;行内公式：\(a^2+b^2=c^2\)"
+          ></textarea>
+        </article>
+
+        <article class="editor-panel output-panel">
+          <div class="panel-header">
+            <div>
+              <h2 data-i18n="outputTitle">Markdown 结果</h2>
+              <p id="statusText" data-i18n="outputHint">转换结果会实时显示在这里。</p>
+            </div>
+            <div class="button-row">
+              <button class="ghost-button" type="button" id="clearButton" data-i18n="clearButton">
+                清空
+              </button>
+              <button class="primary-button" type="button" id="copyButton" data-i18n="copyButton">
+                复制
+              </button>
+            </div>
+          </div>
+          <textarea
+            id="outputText"
+            spellcheck="false"
+            autocomplete="off"
+            readonly
+            data-i18n-placeholder="outputPlaceholder"
+            placeholder="转换后的 Markdown 会出现在这里。"
+          ></textarea>
+        </article>
+      </section>
+    </main>
+
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
