@@ -1,45 +1,60 @@
-const PLACEHOLDER_PREFIX = "@@GPT2MD_PROTECTED_";
 const PLACEHOLDER_SUFFIX = "@@";
-const PLACEHOLDER_PATTERN = /@@GPT2MD_PROTECTED_(\d+)@@/g;
 
 const MATH_ENVIRONMENTS =
   "equation\\*?|align\\*?|gather\\*?|multline\\*?|displaymath|math";
 
 export function convertLatexToMarkdown(input) {
-  const text = String(input ?? "").replace(/\r\n?/g, "\n");
-
-  return splitFenceBlocks(text)
-    .map((part) => (part.protected ? part.text : convertPlainText(part.text)))
-    .join("");
+  return convertLatexToMarkdownWithStats(input).text;
 }
 
-function convertPlainText(segment) {
-  const protectedParts = [];
-  const protect = (value) => {
-    const index = protectedParts.push(value) - 1;
-    return `${PLACEHOLDER_PREFIX}${index}${PLACEHOLDER_SUFFIX}`;
+export function convertLatexToMarkdownWithStats(input) {
+  const text = String(input ?? "").replace(/\r\n?/g, "\n");
+  const stats = {
+    blocks: 0,
+    inline: 0,
   };
+
+  const converted = splitFenceBlocks(text)
+    .map((part) => (part.protected ? part.text : convertPlainText(part.text, stats)))
+    .join("");
+
+  return {
+    text: converted,
+    stats,
+  };
+}
+
+function convertPlainText(segment, stats) {
+  const placeholderManager = createPlaceholderManager(segment);
+  const { protect, restore } = placeholderManager;
 
   let text = segment;
 
   text = text.replace(/(`+)([\s\S]*?)\1/g, (match) => protect(match));
   text = text.replace(/\$\$[\s\S]*?\$\$/g, (match) => protect(match));
 
-  text = text.replace(/\\\[\s*([\s\S]*?)\s*\\\]/g, (_, body) =>
-    protect(formatDisplayFormula(body)),
-  );
+  text = text.replace(/\\\[\s*([\s\S]*?)\s*\\\]/g, (_, body) => {
+    stats.blocks += 1;
+    return protect(formatDisplayFormula(body));
+  });
 
   const environmentPattern = new RegExp(
     `\\\\begin\\{(${MATH_ENVIRONMENTS})\\}[\\s\\S]*?\\\\end\\{\\1\\}`,
     "g",
   );
-  text = text.replace(environmentPattern, (match) => protect(formatDisplayFormula(match)));
+  text = text.replace(environmentPattern, (match) => {
+    stats.blocks += 1;
+    return protect(formatDisplayFormula(match));
+  });
 
-  text = convertBareBracketBlocks(text, protect);
+  text = convertBareBracketBlocks(text, protect, stats);
 
-  text = text.replace(/\\\(([^\n]*?)\\\)/g, (_, body) => `$${body.trim()}$`);
+  text = text.replace(/\\\(([^\n]*?)\\\)/g, (_, body) => {
+    stats.inline += 1;
+    return `$${body.trim()}$`;
+  });
 
-  return restoreProtectedText(text, protectedParts);
+  return restore(text);
 }
 
 function splitFenceBlocks(text) {
@@ -66,7 +81,10 @@ function splitFenceBlocks(text) {
 
     if (!fence && match) {
       flush(false);
-      fence = match[2][0];
+      fence = {
+        marker: match[2][0],
+        length: match[2].length,
+      };
       buffer.push(line);
       if (isLastLine) {
         flush(true);
@@ -76,7 +94,7 @@ function splitFenceBlocks(text) {
 
     if (fence) {
       buffer.push(line);
-      if (line.trimStart().startsWith(fence.repeat(3))) {
+      if (isClosingFence(line, fence)) {
         fence = null;
         flush(true);
       } else if (isLastLine) {
@@ -97,7 +115,17 @@ function splitFenceBlocks(text) {
   }));
 }
 
-function convertBareBracketBlocks(text, protect) {
+function isClosingFence(line, fence) {
+  const trimmed = line.trim();
+  if (!trimmed) {
+    return false;
+  }
+
+  const fenceRun = new RegExp(`^${escapeRegExp(fence.marker)}{${fence.length},}$`);
+  return fenceRun.test(trimmed);
+}
+
+function convertBareBracketBlocks(text, protect, stats) {
   const lines = text.split("\n");
   const output = [];
 
@@ -120,6 +148,7 @@ function convertBareBracketBlocks(text, protect) {
       continue;
     }
 
+    stats.blocks += 1;
     output.push(protect(formatDisplayFormula(body)));
     index = closeIndex;
   }
@@ -143,25 +172,63 @@ function looksLikeMath(body) {
     return false;
   }
 
-  return /\\[a-zA-Z]+|[_^{}=<>]|[+\-*/]|\b(max|min|sum|prod|int|lim|log|ln|sin|cos|tan)\b/.test(
-    value,
-  );
+  if (/\\[a-zA-Z]+|[_^{}=<>]|\b(max|min|sum|prod|int|lim|log|ln|sin|cos|tan)\b/.test(value)) {
+    return true;
+  }
+
+  if (/\b(?:[A-Za-z]|\d+(?:\.\d+)?)\s*[+*]\s*(?:[A-Za-z]|\d+(?:\.\d+)?)\b/.test(value)) {
+    return true;
+  }
+
+  if (/\b(?:[A-Za-z]|\d+(?:\.\d+)?)\s*\/\s*(?:[A-Za-z]|\d+(?:\.\d+)?)\b/.test(value)) {
+    return true;
+  }
+
+  if (/\b(?:[A-Za-z]|\d+(?:\.\d+)?)\s+-\s+(?:[A-Za-z]|\d+(?:\.\d+)?)\b/.test(value)) {
+    return true;
+  }
+
+  if (/\b[A-Za-z]\s*-\s*(?:[A-Za-z]|\d+(?:\.\d+)?)\b/.test(value)) {
+    return true;
+  }
+
+  return false;
 }
 
 function formatDisplayFormula(body) {
   return `$$\n${body.trim()}\n$$`;
 }
 
-function restoreProtectedText(text, protectedParts) {
-  let restored = text;
-  let previous = null;
-  let guard = 0;
-
-  while (restored !== previous && guard <= protectedParts.length + 1) {
-    previous = restored;
-    restored = restored.replace(PLACEHOLDER_PATTERN, (_, index) => protectedParts[Number(index)]);
-    guard += 1;
+function createPlaceholderManager(sourceText) {
+  let prefix = "@@GPT2MD_PROTECTED_";
+  while (sourceText.includes(prefix)) {
+    prefix = `${prefix}X`;
   }
 
-  return restored;
+  const protectedParts = [];
+  const pattern = new RegExp(`${escapeRegExp(prefix)}(\\d+)${escapeRegExp(PLACEHOLDER_SUFFIX)}`, "g");
+
+  return {
+    protect(value) {
+      const index = protectedParts.push(value) - 1;
+      return `${prefix}${index}${PLACEHOLDER_SUFFIX}`;
+    },
+    restore(text) {
+      let restored = text;
+      let previous = null;
+      let guard = 0;
+
+      while (restored !== previous && guard <= protectedParts.length + 1) {
+        previous = restored;
+        restored = restored.replace(pattern, (_, index) => protectedParts[Number(index)]);
+        guard += 1;
+      }
+
+      return restored;
+    },
+  };
+}
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

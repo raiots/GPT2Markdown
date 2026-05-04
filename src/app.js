@@ -1,4 +1,4 @@
-import { convertLatexToMarkdown } from "./converter.js";
+import { convertLatexToMarkdownWithStats } from "./converter.js";
 import { getPreferredInterfaceLanguage } from "./language.js";
 
 const translations = {
@@ -108,8 +108,8 @@ function applyLanguage(language) {
 }
 
 function updateOutput() {
-  const converted = convertLatexToMarkdown(elements.input.value);
-  elements.output.value = converted;
+  const { text, stats } = convertLatexToMarkdownWithStats(elements.input.value);
+  elements.output.value = text;
 
   const dictionary = translations[currentLanguage];
   if (!elements.input.value.trim()) {
@@ -117,23 +117,9 @@ function updateOutput() {
     return;
   }
 
-  const stats = countConvertedFormulas(converted);
   elements.status.textContent = dictionary.convertedStatus
     .replace("{blocks}", stats.blocks)
     .replace("{inline}", stats.inline);
-}
-
-function countConvertedFormulas(text) {
-  return {
-    blocks: (text.match(/\$\$/g) || []).length / 2,
-    inline: countInlineDollarPairs(text),
-  };
-}
-
-function countInlineDollarPairs(text) {
-  const withoutBlocks = text.replace(/\$\$[\s\S]*?\$\$/g, "");
-  const matches = withoutBlocks.match(/(^|[^\\$])\$([^\n$]+?)\$/g) || [];
-  return matches.length;
 }
 
 async function copyOutput() {
